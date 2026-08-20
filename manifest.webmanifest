@@ -1,0 +1,25 @@
+{
+  "name": "2026 考勤表生成器",
+  "short_name": "考勤表",
+  "description": "可编辑、可打印为 PDF 的 2026 年考勤表",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f2f7f6",
+  "theme_color": "#0f766e",
+  "lang": "zh-CN",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

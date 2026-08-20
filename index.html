@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0f766e" />
+    <meta name="description" content="可编辑、可打印为 PDF 的 2026 年考勤表生成器" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="styles.css" />
+    <title>2026 考勤表生成器</title>
+  </head>
+  <body>
+    <header class="app-header">
+      <div>
+        <p class="eyebrow">2026 ATTENDANCE</p>
+        <h1>考勤表生成器</h1>
+        <p>选择月份、填写人员、标记出勤，然后打印或保存为 PDF。</p>
+      </div>
+      <button id="printButton" class="primary-button" type="button">导出 / 打印 PDF</button>
+    </header>
+
+    <main>
+      <section class="control-card" aria-label="考勤表设置">
+        <div class="field compact-field">
+          <label for="monthSelect">月份</label>
+          <div class="month-control">
+            <span>2026 年</span>
+            <select id="monthSelect" aria-label="选择月份"></select>
+          </div>
+        </div>
+        <div class="field row-count-field">
+          <label for="rowCountInput">表格行数</label>
+          <input id="rowCountInput" type="number" min="1" max="30" step="1" inputmode="numeric" />
+        </div>
+        <div class="field">
+          <label for="titleInput">表格标题</label>
+          <input id="titleInput" maxlength="30" value="考勤表" />
+        </div>
+        <div class="field">
+          <label for="departmentInput">单位 / 部门（可不填）</label>
+          <input id="departmentInput" maxlength="40" placeholder="例如：行政部" />
+        </div>
+        <div class="control-actions">
+          <button id="addPersonButton" class="secondary-button" type="button">＋ 添加人员</button>
+          <button id="resetMonthButton" class="text-button danger" type="button">重置本月</button>
+        </div>
+      </section>
+
+      <section class="status-card" aria-label="考勤状态工具">
+        <div class="status-heading">
+          <div>
+            <h2>选择要填写的状态</h2>
+            <p>先选择状态，再点击日期格子；每次修改都会自动保存。</p>
+          </div>
+          <span id="saveState" class="save-state" role="status">已保存</span>
+        </div>
+        <div id="statusToolbar" class="status-toolbar"></div>
+      </section>
+
+      <section class="sheet-card" aria-label="考勤表预览">
+        <div class="sheet-mobile-tip">表格可左右滑动，姓名列会保持在左侧。</div>
+        <div class="attendance-scroll">
+          <div class="print-meta">
+            <span id="printDepartment"></span>
+            <span id="printMonth"></span>
+          </div>
+          <table id="attendanceTable" class="attendance-table"></table>
+        </div>
+      </section>
+
+      <p class="local-note">数据仅保存在当前设备的浏览器中。建议完成后及时导出 PDF 留档。</p>
+    </main>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <script src="app.js" defer></script>
+  </body>
+</html>
