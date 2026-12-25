@@ -4,28 +4,31 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#0f766e" />
-    <meta name="description" content="可编辑、可打印为 PDF 的 2026 年考勤表生成器" />
+    <meta name="description" content="按年、月生成考勤表，支持编辑和打印为 PDF" />
     <link rel="manifest" href="manifest.webmanifest" />
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="styles.css" />
-    <title>2026 考勤表生成器</title>
+    <title>考勤表生成器</title>
   </head>
   <body>
     <header class="app-header">
       <div>
-        <p class="eyebrow">2026 ATTENDANCE</p>
+        <p class="eyebrow"><span id="headerYear"></span> ATTENDANCE</p>
         <h1>考勤表生成器</h1>
-        <p>选择月份、填写人员、标记出勤，然后打印或保存为 PDF。</p>
+        <p>选择年份和月份、填写人员、标记出勤，然后打印或保存为 PDF。</p>
       </div>
       <button id="printButton" class="primary-button" type="button">导出 / 打印 PDF</button>
     </header>
 
     <main>
       <section class="control-card" aria-label="考勤表设置">
-        <div class="field compact-field">
-          <label for="monthSelect">月份</label>
-          <div class="month-control">
-            <span>2026 年</span>
+        <div class="date-fields">
+          <div class="field">
+            <label for="yearSelect">年份</label>
+            <select id="yearSelect" aria-label="选择年份"></select>
+          </div>
+          <div class="field">
+            <label for="monthSelect">月份</label>
             <select id="monthSelect" aria-label="选择月份"></select>
           </div>
         </div>

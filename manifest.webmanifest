@@ -1,7 +1,7 @@
 {
-  "name": "2026 考勤表生成器",
+  "name": "考勤表生成器",
   "short_name": "考勤表",
-  "description": "可编辑、可打印为 PDF 的 2026 年考勤表",
+  "description": "按年、月生成考勤表，支持编辑和打印为 PDF",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#f2f7f6",

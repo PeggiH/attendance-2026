@@ -88,14 +88,21 @@ main {
 
 .control-card {
   display: grid;
-  grid-template-columns: 180px 104px minmax(180px, 0.7fr) minmax(220px, 1fr) auto;
+  grid-template-columns: 204px 104px minmax(160px, 0.7fr) minmax(200px, 1fr) auto;
   align-items: end;
   gap: 16px;
   padding: 20px;
 }
 
+.date-fields {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 8px;
+}
+
 .field {
   display: grid;
+  min-width: 0;
   gap: 7px;
 }
 
@@ -106,8 +113,9 @@ main {
 }
 
 .field input,
-.month-control {
+.field select {
   width: 100%;
+  min-width: 0;
   min-height: 44px;
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -119,30 +127,14 @@ main {
   padding: 0 12px;
 }
 
+.field select {
+  padding: 0 6px;
+}
+
 .field input:focus,
-.month-control:focus-within {
+.field select:focus {
   border-color: var(--teal);
   outline: 3px solid rgba(15, 118, 110, 0.12);
-}
-
-.month-control {
-  display: flex;
-  align-items: center;
-  padding-left: 12px;
-}
-
-.month-control span {
-  white-space: nowrap;
-}
-
-.month-control select {
-  flex: 1;
-  align-self: stretch;
-  border: 0;
-  padding: 0 8px;
-  color: var(--ink);
-  background: transparent;
-  outline: 0;
 }
 
 .control-actions {
@@ -507,7 +499,7 @@ thead .sticky-name {
   transform: translateY(0);
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1100px) {
   .app-header {
     align-items: flex-end;
     padding: 26px 16px 18px;
@@ -648,6 +640,8 @@ thead .sticky-name {
 
   .attendance-table tbody td {
     height: var(--print-row-height);
+    font-size: 7pt;
+    line-height: 1.15;
   }
 
   .attendance-table .table-title {
@@ -695,6 +689,7 @@ thead .sticky-name {
   .remark-input,
   .attendance-cell {
     height: calc(var(--print-row-height) - 0.3mm);
+    vertical-align: middle;
     color: #000 !important;
     background: transparent !important;
     font-size: 7pt;

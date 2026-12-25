@@ -1,9 +1,9 @@
 "use strict";
 
-const YEAR = 2026;
+const FIRST_YEAR = 2000;
 const DEFAULT_ROW_COUNT = 20;
 const MAX_ROW_COUNT = 30;
-const STORAGE_PREFIX = "attendance-2026-v1-";
+// Keep the original shared settings key so existing titles and departments survive the update.
 const SETTINGS_KEY = "attendance-2026-settings-v1";
 const WEEKDAY_LABELS = ["日", "一", "二", "三", "四", "五", "六"];
 
@@ -22,6 +22,8 @@ const SUMMARY_OPTIONS = STATUS_OPTIONS.filter((item) =>
 );
 
 const elements = {
+  headerYear: document.querySelector("#headerYear"),
+  yearSelect: document.querySelector("#yearSelect"),
   monthSelect: document.querySelector("#monthSelect"),
   rowCountInput: document.querySelector("#rowCountInput"),
   titleInput: document.querySelector("#titleInput"),
@@ -50,64 +52,64 @@ function getChinaYearAndMonth() {
 }
 
 const chinaToday = getChinaYearAndMonth();
-let selectedMonth = chinaToday.year === YEAR ? chinaToday.month : 1;
 let activeStatus = "present";
 let monthData = null;
 let saveTimer = null;
 let toastTimer = null;
 
-function daysInMonth(month) {
-  return new Date(Date.UTC(YEAR, month, 0)).getUTCDate();
+function daysInMonth({ year, month }) {
+  return new Date(Date.UTC(year, month, 0)).getUTCDate();
 }
 
-function weekdayFor(month, day) {
-  return new Date(Date.UTC(YEAR, month - 1, day)).getUTCDay();
+function weekdayFor({ year, month }, day) {
+  return new Date(Date.UTC(year, month - 1, day)).getUTCDay();
 }
 
-function createDefaultStatuses(month) {
-  return Array.from({ length: daysInMonth(month) }, (_, index) => {
-    const weekday = weekdayFor(month, index + 1);
+function createDefaultStatuses(period) {
+  return Array.from({ length: daysInMonth(period) }, (_, index) => {
+    const weekday = weekdayFor(period, index + 1);
     return weekday === 0 || weekday === 6 ? "rest" : "present";
   });
 }
 
-function createPerson(month, index = 0) {
+function createPerson(period, index = 0) {
   return {
     id: globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${index}-${Math.random()}`,
     name: "",
     remark: "",
-    statuses: createDefaultStatuses(month),
+    statuses: createDefaultStatuses(period),
   };
 }
 
-function createDefaultMonth(month) {
+function createDefaultMonth(period) {
   return {
-    month,
+    year: period.year,
+    month: period.month,
     rowCount: DEFAULT_ROW_COUNT,
-    people: Array.from({ length: DEFAULT_ROW_COUNT }, (_, index) => createPerson(month, index)),
+    people: Array.from({ length: DEFAULT_ROW_COUNT }, (_, index) => createPerson(period, index)),
   };
 }
 
-function normalizeMonthData(raw, month) {
-  const dayCount = daysInMonth(month);
-  if (!raw || !Array.isArray(raw.people)) return createDefaultMonth(month);
+function normalizeMonthData(raw, period) {
+  const dayCount = daysInMonth(period);
+  if (!raw || !Array.isArray(raw.people)) return createDefaultMonth(period);
 
+  const defaults = createDefaultStatuses(period);
   const people = raw.people.map((person, index) => {
-      const defaults = createDefaultStatuses(month);
-      const statuses = Array.from({ length: dayCount }, (_, dayIndex) => {
-        const value = person.statuses?.[dayIndex];
-        return STATUS_OPTIONS.some((option) => option.key === value) ? value : defaults[dayIndex];
-      });
-      return {
-        id: person.id || createPerson(month, index).id,
-        name: typeof person.name === "string" ? person.name : "",
-        remark: typeof person.remark === "string" ? person.remark : "",
-        statuses,
-      };
+    const statuses = Array.from({ length: dayCount }, (_, dayIndex) => {
+      const value = person.statuses?.[dayIndex];
+      return STATUS_OPTIONS.some((option) => option.key === value) ? value : defaults[dayIndex];
     });
+    return {
+      id: person.id || createPerson(period, index).id,
+      name: typeof person.name === "string" ? person.name : "",
+      remark: typeof person.remark === "string" ? person.remark : "",
+      statuses,
+    };
+  });
 
   while (people.length < DEFAULT_ROW_COUNT) {
-    people.push(createPerson(month, people.length));
+    people.push(createPerson(period, people.length));
   }
 
   const fallbackRowCount = Math.min(Math.max(raw.people.length, 1), MAX_ROW_COUNT);
@@ -115,10 +117,10 @@ function normalizeMonthData(raw, month) {
   const rowCount = Math.min(Math.max(Math.round(requestedRowCount) || fallbackRowCount, 1), MAX_ROW_COUNT);
 
   while (people.length < rowCount) {
-    people.push(createPerson(month, people.length));
+    people.push(createPerson(period, people.length));
   }
 
-  return { month, rowCount, people };
+  return { year: period.year, month: period.month, rowCount, people };
 }
 
 function loadSettings() {
@@ -131,18 +133,22 @@ function loadSettings() {
   }
 }
 
-function loadMonth(month) {
+function monthKey({ year, month }) {
+  return `attendance-${year}-v1-${month}`;
+}
+
+function loadMonth(period) {
   try {
-    const raw = JSON.parse(localStorage.getItem(`${STORAGE_PREFIX}${month}`));
-    return normalizeMonthData(raw, month);
+    const raw = JSON.parse(localStorage.getItem(monthKey(period)));
+    return normalizeMonthData(raw, period);
   } catch {
-    return createDefaultMonth(month);
+    return createDefaultMonth(period);
   }
 }
 
 function persistNow() {
   clearTimeout(saveTimer);
-  localStorage.setItem(`${STORAGE_PREFIX}${selectedMonth}`, JSON.stringify(monthData));
+  localStorage.setItem(monthKey(monthData), JSON.stringify(monthData));
   localStorage.setItem(
     SETTINGS_KEY,
     JSON.stringify({
@@ -150,6 +156,7 @@ function persistNow() {
       department: elements.departmentInput.value.trim(),
     }),
   );
+  saveTimer = null;
   elements.saveState.textContent = "已保存";
   elements.saveState.classList.remove("saving");
 }
@@ -168,12 +175,16 @@ function showToast(message) {
   toastTimer = setTimeout(() => elements.toast.classList.remove("show"), 2200);
 }
 
-function renderMonthOptions() {
+function renderDateOptions() {
+  for (let year = FIRST_YEAR; year <= chinaToday.year + 10; year++) {
+    elements.yearSelect.add(new Option(`${year} 年`, String(year)));
+  }
+  elements.yearSelect.value = String(chinaToday.year);
   elements.monthSelect.innerHTML = Array.from({ length: 12 }, (_, index) => {
     const month = index + 1;
     return `<option value="${month}">${month} 月</option>`;
   }).join("");
-  elements.monthSelect.value = String(selectedMonth);
+  elements.monthSelect.value = String(chinaToday.month);
 }
 
 function renderStatusToolbar() {
@@ -196,7 +207,7 @@ function summaryFor(person, status) {
 }
 
 function renderTable() {
-  const dayCount = daysInMonth(selectedMonth);
+  const dayCount = daysInMonth(monthData);
   const totalColumns = 2 + dayCount + SUMMARY_OPTIONS.length + 2;
   const visiblePeople = monthData.people.slice(0, monthData.rowCount);
   const printRowHeight = 157 / Math.max(visiblePeople.length, 1);
@@ -206,14 +217,14 @@ function renderTable() {
 
   const weekdayHeaders = Array.from({ length: dayCount }, (_, index) => {
     const day = index + 1;
-    const weekday = weekdayFor(selectedMonth, day);
+    const weekday = weekdayFor(monthData, day);
     const weekendClass = weekday === 0 || weekday === 6 ? "weekend-header" : "";
     return `<th class="${weekendClass}" scope="col">${WEEKDAY_LABELS[weekday]}</th>`;
   }).join("");
 
   const dateHeaders = Array.from({ length: dayCount }, (_, index) => {
     const day = index + 1;
-    const weekday = weekdayFor(selectedMonth, day);
+    const weekday = weekdayFor(monthData, day);
     const weekendClass = weekday === 0 || weekday === 6 ? "weekend-header" : "";
     return `<th class="${weekendClass}" scope="col">${day}</th>`;
   }).join("");
@@ -225,7 +236,7 @@ function renderTable() {
   const bodyRows = visiblePeople.map((person, personIndex) => {
     const attendanceCells = person.statuses.map((status, dayIndex) => {
       const option = getStatusOption(status);
-      const weekday = weekdayFor(selectedMonth, dayIndex + 1);
+      const weekday = weekdayFor(monthData, dayIndex + 1);
       const weekendClass = weekday === 0 || weekday === 6 ? "weekend-cell" : "";
       return `
         <td class="${weekendClass}">
@@ -278,7 +289,8 @@ function renderTable() {
   elements.attendanceTable.style.setProperty("--print-row-height", `${printRowHeight}mm`);
 
   elements.printDepartment.textContent = elements.departmentInput.value.trim();
-  elements.printMonth.textContent = `${YEAR} 年 ${selectedMonth} 月`;
+  elements.headerYear.textContent = String(monthData.year);
+  elements.printMonth.textContent = `${monthData.year} 年 ${monthData.month} 月`;
   elements.rowCountInput.value = String(monthData.rowCount);
 }
 
@@ -326,7 +338,7 @@ function handleTableClick(event) {
   }
   monthData.people = monthData.people.filter((person) => person.id !== deleteButton.dataset.personId);
   monthData.rowCount = Math.max(1, monthData.rowCount - 1);
-  if (monthData.people.length === 0) monthData.people.push(createPerson(selectedMonth));
+  if (monthData.people.length === 0) monthData.people.push(createPerson(monthData));
   renderTable();
   scheduleSave();
 }
@@ -338,6 +350,7 @@ function handleTableInput(event) {
 
   if (event.target.classList.contains("name-input")) {
     person.name = event.target.value;
+    event.target.closest("tr").classList.toggle("empty-person", !person.name.trim());
   } else if (event.target.classList.contains("remark-input")) {
     person.remark = event.target.value;
   } else {
@@ -353,12 +366,14 @@ function handleStatusSelection(event) {
   renderStatusToolbar();
 }
 
-function handleMonthChange() {
-  persistNow();
-  selectedMonth = Number(elements.monthSelect.value);
-  monthData = loadMonth(selectedMonth);
+function handleDateChange() {
+  if (saveTimer !== null) persistNow();
+  monthData = loadMonth({
+    year: Number(elements.yearSelect.value),
+    month: Number(elements.monthSelect.value),
+  });
   renderTable();
-  showToast(`已切换到 ${YEAR} 年 ${selectedMonth} 月`);
+  showToast(`已切换到 ${monthData.year} 年 ${monthData.month} 月`);
 }
 
 function handleRowCountChange() {
@@ -366,7 +381,7 @@ function handleRowCountChange() {
   const rowCount = Math.min(Math.max(Number.isFinite(requested) ? requested : DEFAULT_ROW_COUNT, 1), MAX_ROW_COUNT);
 
   while (monthData.people.length < rowCount) {
-    monthData.people.push(createPerson(selectedMonth, monthData.people.length));
+    monthData.people.push(createPerson(monthData, monthData.people.length));
   }
 
   monthData.rowCount = rowCount;
@@ -377,19 +392,19 @@ function handleRowCountChange() {
 }
 
 function resetCurrentMonth() {
-  const confirmed = window.confirm(`确定重置 ${YEAR} 年 ${selectedMonth} 月吗？本月已填写的数据将被清除。`);
+  const confirmed = window.confirm(`确定重置 ${monthData.year} 年 ${monthData.month} 月吗？本月已填写的数据将被清除。`);
   if (!confirmed) return;
-  monthData = createDefaultMonth(selectedMonth);
+  monthData = createDefaultMonth(monthData);
   persistNow();
   renderTable();
   showToast("本月已重置");
 }
 
 function preparePrint() {
-  persistNow();
+  if (saveTimer !== null) persistNow();
   renderTable();
   const oldTitle = document.title;
-  document.title = `${YEAR}年${selectedMonth}月-${elements.titleInput.value.trim() || "考勤表"}`;
+  document.title = `${monthData.year}年${monthData.month}月-${elements.titleInput.value.trim() || "考勤表"}`;
   window.print();
   setTimeout(() => {
     document.title = oldTitle;
@@ -399,7 +414,7 @@ function preparePrint() {
 function setPrintingColumnSpan(isPrinting) {
   const titleCell = elements.attendanceTable.querySelector(".table-title");
   if (!titleCell) return;
-  const printableColumns = 2 + daysInMonth(selectedMonth) + SUMMARY_OPTIONS.length + 1;
+  const printableColumns = 2 + daysInMonth(monthData) + SUMMARY_OPTIONS.length + 1;
   titleCell.colSpan = printableColumns + Number(!isPrinting);
 }
 
@@ -407,14 +422,15 @@ function bindEvents() {
   elements.statusToolbar.addEventListener("click", handleStatusSelection);
   elements.attendanceTable.addEventListener("click", handleTableClick);
   elements.attendanceTable.addEventListener("input", handleTableInput);
-  elements.monthSelect.addEventListener("change", handleMonthChange);
+  elements.yearSelect.addEventListener("change", handleDateChange);
+  elements.monthSelect.addEventListener("change", handleDateChange);
   elements.rowCountInput.addEventListener("change", handleRowCountChange);
   elements.addPersonButton.addEventListener("click", () => {
     if (monthData.rowCount >= MAX_ROW_COUNT) {
       showToast(`最多支持 ${MAX_ROW_COUNT} 行`);
       return;
     }
-    monthData.people.splice(monthData.rowCount, 0, createPerson(selectedMonth, monthData.people.length));
+    monthData.people.splice(monthData.rowCount, 0, createPerson(monthData, monthData.people.length));
     monthData.rowCount += 1;
     renderTable();
     scheduleSave();
@@ -432,7 +448,9 @@ function bindEvents() {
   });
   window.addEventListener("beforeprint", () => setPrintingColumnSpan(true));
   window.addEventListener("afterprint", () => setPrintingColumnSpan(false));
-  window.addEventListener("beforeunload", persistNow);
+  window.addEventListener("pagehide", () => {
+    if (saveTimer !== null) persistNow();
+  });
 }
 
 function registerServiceWorker() {
@@ -445,9 +463,9 @@ function registerServiceWorker() {
 
 function init() {
   loadSettings();
-  renderMonthOptions();
+  renderDateOptions();
   renderStatusToolbar();
-  monthData = loadMonth(selectedMonth);
+  monthData = loadMonth(chinaToday);
   renderTable();
   bindEvents();
   registerServiceWorker();
